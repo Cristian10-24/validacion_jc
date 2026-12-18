@@ -19,6 +19,8 @@ export type RespuestaConvocatoria = {
   formulario: Formulario;
   marcaTemporal: string;
   autoriza: boolean;
+  /** "sin_respuesta": el formulario terminó antes de la pregunta de autorización. Falta en las guardadas antes de 2026-12-18. */
+  autorizacion?: "si" | "no" | "sin_respuesta";
   /** Fila completa { encabezado: valor }. Solo si autoriza. */
   original?: Record<string, string>;
   /** Encabezados recibidos (sin datos), para avisar si el formulario cambió. */

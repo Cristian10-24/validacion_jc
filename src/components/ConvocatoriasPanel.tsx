@@ -5,7 +5,7 @@ import type { SessionUser } from "@/lib/auth";
 import { ALERTA_TXT, type TipoAlerta } from "@/lib/convocatorias/alertas";
 import { DIAS, FORMULARIO_TXT, FORMULARIOS, type Formulario } from "@/lib/convocatorias/campos";
 import { ESTADO_TXT, TIPO_TXT, type EstadoCruce } from "@/lib/convocatorias/cruce";
-import { filtrar, type Conteo, type FilaConvocatoria, type Filtros, type TablaDisponibilidad } from "@/lib/convocatorias/resumen";
+import { filtrar, type Conteo, type FilaConvocatoria, type Filtros, type TablaDisponibilidad, type Ubicacion } from "@/lib/convocatorias/resumen";
 import type { PanelConvocatorias } from "@/lib/convocatorias/vista";
 import AppShell from "./AppShell";
 import m from "./MonitorPanel.module.css";
@@ -131,6 +131,7 @@ export default function ConvocatoriasPanel({ user, puedeRevisar }: { user: Sessi
   const hora = data ? new Date(data.actualizado).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" }) : "";
   const faltan = data ? FORMULARIOS.flatMap((fo) => data.faltantes[fo].map((c) => `${FORMULARIO_TXT[fo]}: ${FALTA_TXT[c] ?? c}`)) : [];
   const noAutorizan = r ? FORMULARIOS.reduce((t, fo) => t + r.indicadores[fo].noAutorizan, 0) : 0;
+  const sinTerminar = r ? FORMULARIOS.reduce((t, fo) => t + r.indicadores[fo].sinTerminar, 0) : 0;
   const totalAlertas = r ? Object.values(r.alertas).reduce((a, b) => a + b, 0) : 0;
 
   const poner = (cambios: Filtros) => { setF((x) => ({ ...x, ...cambios })); setLimite(PAGINA); };
@@ -206,7 +207,14 @@ export default function ConvocatoriasPanel({ user, puedeRevisar }: { user: Sessi
                       <b>{k.hoy}</b><span>Respuestas de hoy</span>
                     </button>
                   </div>
-                  {k.noAutorizan > 0 && <div className={s.kpiFoot}>Además, {k.noAutorizan} no {k.noAutorizan === 1 ? "autorizó" : "autorizaron"} el tratamiento de datos (no se muestran ni se cuentan arriba).</div>}
+                  {(k.noAutorizan > 0 || k.sinTerminar > 0) && (
+                    <div className={s.kpiFoot}>
+                      Además, {[
+                        k.noAutorizan > 0 && `${k.noAutorizan} no ${k.noAutorizan === 1 ? "autorizó" : "autorizaron"} el tratamiento de datos`,
+                        k.sinTerminar > 0 && `${k.sinTerminar} no ${k.sinTerminar === 1 ? "terminó" : "terminaron"} el formulario`,
+                      ].filter(Boolean).join(" y ")} (no se muestran ni se cuentan arriba).
+                    </div>
+                  )}
                 </section>
               );
             })}
@@ -216,27 +224,36 @@ export default function ConvocatoriasPanel({ user, puedeRevisar }: { user: Sessi
             <div className={s.secTitle}>Por país y ciudad</div>
             <div className={s.secNote}>Estudiante 2026: ciudad de la app · los demás: la que escribieron</div>
           </div>
-          <div className={s.ubScroll}>
-            <table className={s.ubTable}>
-              <thead><tr><th>Ciudad</th><th className={s.num}>Monitores</th><th className={s.num}>De 2026</th><th className={s.num}>Embajadores</th><th className={s.num}>De 2026</th></tr></thead>
-              <tbody>
-                {paises.map((p) => {
-                  const de = r.ubicaciones.filter((u) => u.pais === p);
-                  const sum = (k: "monitores" | "monitores2026" | "embajadores" | "embajadores2026") => de.reduce((t, u) => t + u[k], 0);
-                  return [
-                    <tr key={p} className={s.pais}><td>{p}</td><td className={s.num}>{sum("monitores")}</td><td className={s.num}>{sum("monitores2026")}</td><td className={s.num}>{sum("embajadores")}</td><td className={s.num}>{sum("embajadores2026")}</td></tr>,
-                    ...de.map((u) => (
-                      <tr key={`${p}|${u.ciudad}`}>
-                        <td><button type="button" className="btn-link" onClick={() => irARespuestas({ pais: p, ciudad: u.ciudad })}>{u.ciudad}</button></td>
-                        <td className={s.num}>{u.monitores}</td><td className={`${s.num} ${s.de26}`}>{u.monitores2026}</td>
-                        <td className={s.num}>{u.embajadores}</td><td className={`${s.num} ${s.de26}`}>{u.embajadores2026}</td>
-                      </tr>
-                    )),
-                  ];
-                })}
-                {!r.ubicaciones.length && <tr><td colSpan={5}>Sin respuestas todavía.</td></tr>}
-              </tbody>
-            </table>
+          <div className={s.ubGrid}>
+            {FORMULARIOS.map((fo) => {
+              const n = (u: Ubicacion) => (fo === "monitores" ? u.monitores : u.embajadores);
+              const n26 = (u: Ubicacion) => (fo === "monitores" ? u.monitores2026 : u.embajadores2026);
+              const del = r.ubicaciones.filter((u) => n(u) > 0);
+              return (
+                <div key={fo} className={s.ubScroll}>
+                  <div className={s.ubTitulo}>{FORMULARIO_TXT[fo]}</div>
+                  <table className={s.ubTable}>
+                    <thead><tr><th>Ciudad</th><th className={s.num}>Respuestas</th><th className={s.num}>Estudiante 2026</th></tr></thead>
+                    <tbody>
+                      {paises.map((p) => {
+                        const de = del.filter((u) => u.pais === p);
+                        if (!de.length) return null;
+                        return [
+                          <tr key={p} className={s.pais}><td>{p}</td><td className={s.num}>{de.reduce((t, u) => t + n(u), 0)}</td><td className={s.num}>{de.reduce((t, u) => t + n26(u), 0)}</td></tr>,
+                          ...de.map((u) => (
+                            <tr key={`${p}|${u.ciudad}`}>
+                              <td><button type="button" className="btn-link" onClick={() => irARespuestas({ formulario: fo, pais: p, ciudad: u.ciudad })}>{u.ciudad}</button></td>
+                              <td className={s.num}>{n(u)}</td><td className={`${s.num} ${s.de26}`}>{n26(u)}</td>
+                            </tr>
+                          )),
+                        ];
+                      })}
+                      {!del.length && <tr><td colSpan={3}>Sin respuestas todavía.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
           </div>
 
           <div className={s.secHead}>
@@ -326,8 +343,11 @@ export default function ConvocatoriasPanel({ user, puedeRevisar }: { user: Sessi
             <div className={`${s.alertCard} ${s.privado}`} title="Sus datos no se guardan ni se muestran">
               <b>{noAutorizan}</b><span>No autorizaron el tratamiento de datos</span>
             </div>
+            <div className={`${s.alertCard} ${s.privado}`} title="No llegaron a la pregunta de autorización: sus datos no se guardan ni se muestran">
+              <b>{sinTerminar}</b><span>Formulario sin terminar</span>
+            </div>
           </div>
-          <div className={s.secNote} style={{ marginTop: 10 }}>Quien no autorizó el tratamiento de datos solo se cuenta: la app no guarda ni muestra sus respuestas.</div>
+          <div className={s.secNote} style={{ marginTop: 10 }}>Quien no autorizó el tratamiento de datos o no terminó el formulario (p. ej. respondió que no tiene 18 años y el formulario se cerró antes de la autorización) solo se cuenta: la app no guarda ni muestra sus respuestas.</div>
           <div className={s.tabla}>
             <div className={s.tHead}><span>Fecha</span><span>Nombre</span><span>Ciudad</span><span>Coincidencia</span><span>En la app</span><span>Formulario</span></div>
             {conAlerta.map((x) => <FilaRespuesta key={x.id} x={x} onAbrir={() => setDetalle(x.id)} mostrarAlertas />)}

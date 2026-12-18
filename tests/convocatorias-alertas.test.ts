@@ -60,8 +60,8 @@ describe("filas e indicadores", () => {
     expect(filas.find((f) => f.id === "r2")).toMatchObject({ estado: "no_2026", ciudad: "Uruguay", pais: "Uruguay", ciudadFormulario: "Paysandú — Uruguay" });
   });
   it("indicadores por formulario, respuestas de hoy y no autorizados", () => {
-    const r = resumir(filas, "2026-12-18", { monitores: 2, embajadores: 0 });
-    expect(r.indicadores.monitores).toEqual({ total: 2, estudiante_2026: 0, posible: 0, no_2026: 2, hoy: 1, noAutorizan: 2 });
+    const r = resumir(filas, "2026-12-18", { monitores: { noAutorizan: 1, sinTerminar: 2 }, embajadores: { noAutorizan: 0, sinTerminar: 0 } });
+    expect(r.indicadores.monitores).toEqual({ total: 2, estudiante_2026: 0, posible: 0, no_2026: 2, hoy: 1, noAutorizan: 1, sinTerminar: 2 });
     expect(r.indicadores.embajadores).toMatchObject({ total: 1, estudiante_2026: 1 });
     expect(r.embajadores.quieren).toBe(1);
     expect(r.ubicaciones.find((u) => u.ciudad === "Barranquilla")).toMatchObject({ embajadores: 1, embajadores2026: 1 });

@@ -58,9 +58,16 @@ describe("webhook de convocatorias", () => {
   });
   it("quien no autoriza: solo se cuenta, no se guardan sus datos", async () => {
     await post({ formulario: "embajadores", respuesta: filaEmbajador({ autoriza: "No autorizo el tratamiento de mis datos personales." }) });
-    expect(mem.respuestas[0]).toMatchObject({ autoriza: false });
+    expect(mem.respuestas[0]).toMatchObject({ autoriza: false, autorizacion: "no" });
     expect(mem.respuestas[0]!.original).toBeUndefined();
     expect(JSON.stringify(mem.respuestas[0])).not.toContain("luis.gomez");
+  });
+  it("formulario sin terminar (sin respuesta a la autorización): se cuenta aparte y tampoco se guardan sus datos", async () => {
+    await post({ formulario: "monitores", respuesta: filaMonitor({ mayor18: "No", autoriza: "", horas: "", martes: "" }) });
+    expect(mem.respuestas[0]).toMatchObject({ autoriza: false, autorizacion: "sin_respuesta" });
+    expect(mem.respuestas[0]!.original).toBeUndefined();
+    await post({ formulario: "monitores", respuesta: filaMonitor({ correo: "otra@gmail.com" }) });
+    expect(mem.respuestas[1]).toMatchObject({ autoriza: true, autorizacion: "si" });
   });
   it("sin marca temporal: inválida", async () => {
     const { data } = await post({ formulario: "monitores", respuesta: filaMonitor({ marca: "" }) });

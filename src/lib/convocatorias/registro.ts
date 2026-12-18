@@ -24,9 +24,11 @@ export async function registrarConvocatorias(formulario: Formulario, items: { re
     const datos = leerRespuesta(respuesta, mapearEncabezados(encabezados));
     if (!datos.marcaTemporal) { out.push({ estado: "invalida", motivo: "Falta la marca temporal" }); continue; }
     const autoriza = esSi(datos.autoriza);
+    // Sin respuesta a la autorización = el formulario terminó antes (p. ej. respondió que no tiene 18 años).
+    const autorizacion = autoriza ? "si" : datos.autoriza.trim() ? "no" : "sin_respuesta";
     const clave = claveRespuesta(formulario, datos.marcaTemporal, datos.correo);
     const ahora = new Date();
-    const set: Record<string, unknown> = { formulario, marcaTemporal: datos.marcaTemporal, autoriza, encabezados, fila: fila ?? null, actualizadaEn: ahora };
+    const set: Record<string, unknown> = { formulario, marcaTemporal: datos.marcaTemporal, autoriza, autorizacion, encabezados, fila: fila ?? null, actualizadaEn: ahora };
     const update = autoriza
       ? { $set: { ...set, original: Object.fromEntries(Object.entries(respuesta).map(([k, v]) => [k, aTexto(v)])) } }
       : { $set: set, $unset: { original: "" as const } }; // si retiró la autorización, se borran sus datos

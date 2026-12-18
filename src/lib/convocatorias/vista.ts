@@ -7,11 +7,11 @@ import { FORMULARIOS, faltantes, mapearEncabezados, type CampoSimple, type Formu
 import { indiceEstudiantes, type EstudianteCruce } from "./cruce";
 import { convocatorias } from "./db";
 import { hoyColombia } from "./normalizar";
-import { armarFilas, partesDia, resumir, type DecisionLeida, type FilaConvocatoria, type InfoEstudiante, type ResumenConvocatorias } from "./resumen";
+import { armarFilas, partesDia, resumir, type DecisionLeida, type FilaConvocatoria, type InfoEstudiante, type ResumenConvocatorias, type SinDatos } from "./resumen";
 
 const CACHE_MS = 10_000;
 
-type Base = { filas: FilaConvocatoria[]; noAutorizan: Record<Formulario, number>; faltantes: Record<Formulario, CampoSimple[]>; hoy: string; en: number };
+type Base = { filas: FilaConvocatoria[]; sinDatos: Record<Formulario, SinDatos>; faltantes: Record<Formulario, CampoSimple[]>; hoy: string; en: number };
 
 declare global {
   var _convocatoriasCache: { base: Promise<Base>; en: number } | undefined;
@@ -23,7 +23,7 @@ export function invalidarCache() { globalThis._convocatoriasCache = undefined; }
 async function cargarBase(): Promise<Base> {
   const { respuestas, decisiones, students, participantes } = await convocatorias();
   const [resp, decs, ests] = await Promise.all([
-    respuestas.find({}, { projection: { clave: 1, formulario: 1, autoriza: 1, original: 1, encabezados: 1, recibidaEn: 1 } }).toArray(),
+    respuestas.find({}, { projection: { clave: 1, formulario: 1, autoriza: 1, autorizacion: 1, original: 1, encabezados: 1, recibidaEn: 1 } }).toArray(),
     decisiones.find({}).toArray(),
     // Estudiantes 2026 = validados y activos.
     students.find({ estado: "validado", activo: { $ne: false } }, { projection: { documento: 1, nombre: 1, correo: 1, ciudad: 1, sede: 1, monitorRef: 1 } }).toArray(),
@@ -39,13 +39,18 @@ async function cargarBase(): Promise<Base> {
   const conDatos = resp.filter((r) => r.autoriza && r.original);
   const filas = armarFilas(conDatos.map((r) => ({ id: r._id.toHexString(), clave: r.clave, formulario: r.formulario, original: r.original! })), indiceEstudiantes(lista), info, decMap, partesDia(hoy));
 
-  const noAutorizan = Object.fromEntries(FORMULARIOS.map((f) => [f, resp.filter((r) => r.formulario === f && !r.autoriza).length])) as Record<Formulario, number>;
+  // Las guardadas antes de distinguir "sin terminar" cuentan como no autorizadas hasta que se reenvíen.
+  const sinDatos = Object.fromEntries(FORMULARIOS.map((f) => {
+    const sin = resp.filter((r) => r.formulario === f && !r.autoriza);
+    const sinTerminar = sin.filter((r) => r.autorizacion === "sin_respuesta").length;
+    return [f, { noAutorizan: sin.length - sinTerminar, sinTerminar }];
+  })) as Record<Formulario, SinDatos>;
   // Encabezados de la respuesta más reciente de cada formulario: avisa si el formulario cambió y falta un dato.
   const falt = Object.fromEntries(FORMULARIOS.map((f) => {
     const ult = resp.filter((r) => r.formulario === f).sort((a, b) => +b.recibidaEn - +a.recibidaEn)[0];
     return [f, ult ? faltantes(f, mapearEncabezados(ult.encabezados ?? [])) : []];
   })) as Record<Formulario, CampoSimple[]>;
-  return { filas, noAutorizan, faltantes: falt, hoy, en: Date.now() };
+  return { filas, sinDatos, faltantes: falt, hoy, en: Date.now() };
 }
 
 async function base(): Promise<Base> {
@@ -73,7 +78,7 @@ export type PanelConvocatorias = {
 export async function panelConvocatorias(user: Pick<SessionUser, "rol" | "ciudades">): Promise<PanelConvocatorias> {
   const b = await base();
   const filas = b.filas.filter((f) => enAlcance(user, f));
-  return { filas, resumen: resumir(filas, b.hoy, b.noAutorizan), faltantes: b.faltantes, hoy: b.hoy, actualizado: new Date(b.en).toISOString() };
+  return { filas, resumen: resumir(filas, b.hoy, b.sinDatos), faltantes: b.faltantes, hoy: b.hoy, actualizado: new Date(b.en).toISOString() };
 }
 
 /** Una fila (en el alcance del usuario), para decidir una posible coincidencia. */

@@ -111,7 +111,9 @@ export function filtrar(filas: readonly FilaConvocatoria[], f: Filtros): FilaCon
 // ---------- Indicadores ----------
 
 export type Conteo = { etiqueta: string; n: number };
-export type Indicadores = { total: number; estudiante_2026: number; posible: number; no_2026: number; hoy: number; noAutorizan: number };
+export type Indicadores = { total: number; estudiante_2026: number; posible: number; no_2026: number; hoy: number; noAutorizan: number; sinTerminar: number };
+/** Respuestas sin datos guardados: no autorizaron, o no terminaron el formulario (no llegaron a la autorización). */
+export type SinDatos = { noAutorizan: number; sinTerminar: number };
 export type Ubicacion = { pais: string; ciudad: string; monitores: number; monitores2026: number; embajadores: number; embajadores2026: number };
 export type TablaDisponibilidad = { franjas: string[]; celdas: Record<string, Record<string, number>>; porDia: Record<string, number> };
 
@@ -167,7 +169,7 @@ function tabla(filas: readonly FilaConvocatoria[], modo: "virtual" | "presencial
   return { franjas: Object.keys(celdas).sort((a, b) => inicioFranja(a) - inicioFranja(b) || a.localeCompare(b)), celdas, porDia };
 }
 
-export function resumir(filas: readonly FilaConvocatoria[], hoy: string, noAutorizan: Record<Formulario, number>): ResumenConvocatorias {
+export function resumir(filas: readonly FilaConvocatoria[], hoy: string, sinDatos: Record<Formulario, SinDatos>): ResumenConvocatorias {
   const indicadores = Object.fromEntries(FORMULARIOS.map((fo) => {
     const de = filas.filter((f) => f.formulario === fo);
     return [fo, {
@@ -176,7 +178,8 @@ export function resumir(filas: readonly FilaConvocatoria[], hoy: string, noAutor
       posible: de.filter((f) => f.estado === "posible").length,
       no_2026: de.filter((f) => f.estado === "no_2026").length,
       hoy: de.filter((f) => f.dia === hoy).length,
-      noAutorizan: noAutorizan[fo] ?? 0,
+      noAutorizan: sinDatos[fo]?.noAutorizan ?? 0,
+      sinTerminar: sinDatos[fo]?.sinTerminar ?? 0,
     }];
   })) as Record<Formulario, Indicadores>;
 
