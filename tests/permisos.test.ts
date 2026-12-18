@@ -93,6 +93,8 @@ describe("matriz de permisos", () => {
     // Fase 8: inactivar y reactivar estudiantes, solo admin. Todos ven la etiqueta y el filtro.
     estudiantes_activo: [false, false, true],
     estudiantes_sede: [true, true, true],
+    convocatorias_ver: [true, true, true],
+    convocatorias_revisar: [false, true, true],
   };
   for (const [permiso, esperado] of Object.entries(tabla))
     it(permiso, () => expect(ROLES.map((r) => puede(r, permiso as Permiso))).toEqual(esperado));

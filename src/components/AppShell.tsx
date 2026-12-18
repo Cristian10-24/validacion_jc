@@ -6,7 +6,8 @@ import { tieneSedes } from "@/lib/sede";
 import s from "./AppShell.module.css";
 
 export type Seccion = "resumen" | "estudiantes" | "importar" | "usuarios" | "testimonios" | "testimonios_resumen" | "testimonios_lista" | "testimonios_sin_duenio"
-  | "encuesta" | "encuesta_resumen" | "encuesta_sin_coincidencia" | "clausura" | "clausura_resumen" | "clausura_eventos" | "sedes";
+  | "encuesta" | "encuesta_resumen" | "encuesta_sin_coincidencia" | "clausura" | "clausura_resumen" | "clausura_eventos" | "sedes"
+  | "convocatorias";
 
 // Cada sección aparece solo si el rol tiene el permiso (el servidor lo vuelve a validar).
 const NAV: { key: Seccion; label: string; href: string; permiso?: Permiso }[] = [
@@ -29,6 +30,8 @@ const NAV: { key: Seccion; label: string; href: string; permiso?: Permiso }[] = 
   { key: "clausura", label: "Clausura", href: "/clausura/panel", permiso: "clausura_ver" },
   { key: "clausura_resumen", label: "Avance clausura", href: "/clausura/resumen", permiso: "clausura_resumen" },
   { key: "clausura_eventos", label: "Eventos clausura", href: "/clausura/eventos", permiso: "clausura_ver" },
+  // Módulo "Convocatorias internas 2027" (monitores y embajadores)
+  { key: "convocatorias", label: "Convocatorias 2027", href: "/convocatorias", permiso: "convocatorias_ver" },
 ];
 
 export function iniciales(nombre: string): string {
@@ -39,7 +42,7 @@ export default function AppShell({ user, active, children }: { user: SessionUser
   const nav = user.rol === "monitor"
     ? [{ key: "estudiantes" as Seccion, label: "Mi grupo", href: "/monitor" },
       // Solo si alguna de sus ciudades tiene sedes (Uruguay).
-      ...(user.ciudades.some(tieneSedes) ? [{ key: "sedes" as Seccion, label: "Sedes", href: "/sedes" }] : []), { key: "testimonios" as Seccion, label: "Testimonios", href: "/testimonios" }, { key: "encuesta" as Seccion, label: "Encuesta final", href: "/encuesta" }, { key: "clausura" as Seccion, label: "Clausura", href: "/clausura/panel" }, { key: "clausura_resumen" as Seccion, label: "Avance clausura", href: "/clausura/resumen" }]
+      ...(user.ciudades.some(tieneSedes) ? [{ key: "sedes" as Seccion, label: "Sedes", href: "/sedes" }] : []), { key: "testimonios" as Seccion, label: "Testimonios", href: "/testimonios" }, { key: "encuesta" as Seccion, label: "Encuesta final", href: "/encuesta" }, { key: "clausura" as Seccion, label: "Clausura", href: "/clausura/panel" }, { key: "clausura_resumen" as Seccion, label: "Avance clausura", href: "/clausura/resumen" }, { key: "convocatorias" as Seccion, label: "Convocatorias 2027", href: "/convocatorias" }]
     : NAV.filter((n) => !n.permiso || puede(user.rol, n.permiso));
 
   async function salir() {
